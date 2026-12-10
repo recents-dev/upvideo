@@ -31,12 +31,14 @@ jobs:
           mv app/src/main/cpp/ncnn-*-android-vulkan app/src/main/cpp/ncnn
 
       - name: Baixar modelo
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p app/src/main/assets
-          base=https://raw.githubusercontent.com/xinntao/Real-ESRGAN-ncnn-vulkan/master/models
-          for f in realesr-animevideov3-x2.param realesr-animevideov3-x2.bin; do
-            curl -fL -o app/src/main/assets/$f $base/$f
-          done
+          mkdir -p app/src/main/assets /tmp/modelos
+          gh release download v0.2.5.0 --repo xinntao/Real-ESRGAN --pattern 'realesrgan-ncnn-vulkan-20220424-ubuntu.zip' --dir /tmp/modelos
+          unzip -q /tmp/modelos/realesrgan-ncnn-vulkan-20220424-ubuntu.zip -d /tmp/modelos/x
+          cp $(find /tmp/modelos/x -name 'realesr-animevideov3-x2.*') app/src/main/assets/
+          ls -l app/src/main/assets
 
       - uses: gradle/actions/setup-gradle@v4
         with:
