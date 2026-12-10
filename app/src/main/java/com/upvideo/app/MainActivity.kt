@@ -1,23 +1,31 @@
 package com.upvideo.app
 
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
 
 class MainActivity : Activity() {
 
     private lateinit var info: TextView
+    private lateinit var status: TextView
     private lateinit var preview: ImageView
+    private lateinit var result: ImageView
+    private lateinit var btnTest: Button
+    private var currentUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,20 +53,33 @@ class MainActivity : Activity() {
             setPadding(0, pad, 0, pad)
         }
 
-        preview = ImageView(this).apply {
-            adjustViewBounds = true
+        preview = ImageView(this).apply { adjustViewBounds = true }
+
+        btnTest = Button(this).apply {
+            text = "Melhorar frame do meio (teste)"
+            isEnabled = false
+            setOnClickListener { testFrame() }
         }
 
+        status = TextView(this).apply {
+            textSize = 16f
+            setPadding(0, pad, 0, pad)
+        }
+
+        result = ImageView(this).apply { adjustViewBounds = true }
+
+        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+        val match = LinearLayout.LayoutParams.MATCH_PARENT
         root.addView(button)
         root.addView(info)
-        root.addView(
-            preview,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-        setContentView(root)
+        root.addView(preview, LinearLayout.LayoutParams(match, wrap))
+        root.addView(btnTest)
+        root.addView(status)
+        root.addView(result, LinearLayout.LayoutParams(match, wrap))
+
+        val scroll = ScrollView(this)
+        scroll.addView(root)
+        setContentView(scroll)
     }
 
     @Deprecated("Deprecated in Java")
@@ -66,6 +87,10 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 1 && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
+            currentUri = uri
+            btnTest.isEnabled = true
+            status.text = ""
+            result.setImageBitmap(null)
             readVideo(uri)
         }
     }
@@ -123,5 +148,75 @@ class MainActivity : Activity() {
             ex.release()
         }
         return 0f
+    }
+
+    private fun testFrame() {
+        val uri = currentUri ?: return
+        btnTest.isEnabled = false
+        status.text = "Carregando modelo..."
+
+        Thread {
+            try {
+                val r = MediaMetadataRetriever()
+                r.setDataSource(this, uri)
+                val durMs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                val frame = r.getFrameAtTime(durMs * 500L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                r.release()
+                if (frame == null) {
+                    runOnUiThread { status.text = "Não consegui ler o frame"; btnTest.isEnabled = true }
+                    return@Thread
+                }
+                val src = frame.copy(Bitmap.Config.ARGB_8888, false)
+
+                val mode = Upscaler.load(
+                    assets,
+                    "realesr-animevideov3-x2.param",
+                    "realesr-animevideov3-x2.bin",
+                    2
+                )
+                if (mode < 0) {
+                    runOnUiThread { status.text = "Erro ao carregar o modelo"; btnTest.isEnabled = true }
+                    return@Thread
+                }
+                val where = if (mode == 1) "GPU (Vulkan)" else "CPU"
+                runOnUiThread { status.text = "Processando na $where..." }
+
+                val out = Bitmap.createBitmap(src.width * 2, src.height * 2, Bitmap.Config.ARGB_8888)
+                val t0 = System.currentTimeMillis()
+                val code = Upscaler.process(src, out)
+                val secs = (System.currentTimeMillis() - t0) / 1000f
+
+                if (code != 0) {
+                    runOnUiThread { status.text = "Erro no processamento (código $code)"; btnTest.isEnabled = true }
+                    return@Thread
+                }
+
+                saveToGallery(src, "upvideo_original.png")
+                saveToGallery(out, "upvideo_melhorado.png")
+
+                runOnUiThread {
+                    result.setImageBitmap(out)
+                    status.text = String.format(
+                        Locale.US,
+                        "Pronto em %.1f s na %s\nSaída: %dx%d\nSalvo em Pictures/UpVideo",
+                        secs, where, out.width, out.height
+                    )
+                    btnTest.isEnabled = true
+                }
+            } catch (e: Throwable) {
+                runOnUiThread { status.text = "Erro: $e"; btnTest.isEnabled = true }
+            }
+        }.start()
+    }
+
+    private fun saveToGallery(bmp: Bitmap, name: String) {
+        if (Build.VERSION.SDK_INT < 29) return
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/UpVideo")
+        }
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
+        contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
