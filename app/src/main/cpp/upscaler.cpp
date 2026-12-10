@@ -1,11 +1,21 @@
-#include <stddef.h>
-#include <stdint.h>
+#include <jni.h>
+#include <android/asset_manager_jni.h>
+#include <android/bitmap.h>
+#include <android/log.h>
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <string.h>
 
-// Função que falta no libc++ do NDK 26 e que a glslang do ncnn pede.
-extern "C" __attribute__((weak)) size_t upvideo_hash_memory(const void* p, size_t n)
-    __asm__("_ZNSt6__ndk113__hash_memoryEPKvm");
+#include "net.h"
+#include "gpu.h"
 
-extern "C" size_t upvideo_hash_memory(const void* p, size_t n) {
+// A glslang do ncnn pede esta função, que o libc++ do NDK 26 não traz.
+// Só gera um hash interno, então uma implementação simples serve.
+namespace std {
+inline namespace __ndk1 {
+__attribute__((weak, visibility("default")))
+size_t __hash_memory(const void* p, size_t n) noexcept {
     const unsigned char* d = static_cast<const unsigned char*>(p);
     uint64_t h = 1469598103934665603ULL;
     for (size_t i = 0; i < n; i++) {
@@ -14,6 +24,8 @@ extern "C" size_t upvideo_hash_memory(const void* p, size_t n) {
     }
     return static_cast<size_t>(h);
 }
+}  // namespace __ndk1
+}  // namespace std
 
 static ncnn::Net* g_net = nullptr;
 static int g_scale = 2;
@@ -116,4 +128,4 @@ Java_com_upvideo_app_Upscaler_process(JNIEnv* env, jobject, jobject inBmp, jobje
     return 0;
 }
 
-}
+}  // extern "C"
