@@ -1,12 +1,19 @@
-#include <jni.h>
-#include <android/asset_manager_jni.h>
-#include <android/bitmap.h>
-#include <android/log.h>
-#include <algorithm>
-#include <string.h>
+#include <stddef.h>
+#include <stdint.h>
 
-#include "net.h"
-#include "gpu.h"
+// Função que falta no libc++ do NDK 26 e que a glslang do ncnn pede.
+extern "C" __attribute__((weak)) size_t upvideo_hash_memory(const void* p, size_t n)
+    __asm__("_ZNSt6__ndk113__hash_memoryEPKvm");
+
+extern "C" size_t upvideo_hash_memory(const void* p, size_t n) {
+    const unsigned char* d = static_cast<const unsigned char*>(p);
+    uint64_t h = 1469598103934665603ULL;
+    for (size_t i = 0; i < n; i++) {
+        h ^= d[i];
+        h *= 1099511628211ULL;
+    }
+    return static_cast<size_t>(h);
+}
 
 static ncnn::Net* g_net = nullptr;
 static int g_scale = 2;
