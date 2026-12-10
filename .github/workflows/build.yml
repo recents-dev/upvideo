@@ -16,6 +16,28 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Instalar NDK e CMake
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - name: Baixar ncnn (Android + Vulkan)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p app/src/main/cpp
+          gh release download --repo Tencent/ncnn --pattern 'ncnn-*-android-vulkan.zip' --dir /tmp/ncnn
+          unzip -q /tmp/ncnn/ncnn-*-android-vulkan.zip -d app/src/main/cpp
+          mv app/src/main/cpp/ncnn-*-android-vulkan app/src/main/cpp/ncnn
+
+      - name: Baixar modelo
+        run: |
+          mkdir -p app/src/main/assets
+          base=https://raw.githubusercontent.com/xinntao/Real-ESRGAN-ncnn-vulkan/master/models
+          for f in realesr-animevideov3-x2.param realesr-animevideov3-x2.bin; do
+            curl -fL -o app/src/main/assets/$f $base/$f
+          done
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
