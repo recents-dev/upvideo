@@ -45,6 +45,8 @@ jobs:
             [ -n "$p" ] || { echo "modelo nao encontrado"; exit 1; }
             gh api -H "Accept: application/vnd.github.raw" "repos/upscayl/custom-models/contents/$p" > app/src/main/assets/general-x4v3.$ext
           done
+          cp $(find /tmp/modelos/x -name 'realesrgan-x4plus.param') app/src/main/assets/general-x4v3.param
+          cp $(find /tmp/modelos/x -name 'realesrgan-x4plus.bin') app/src/main/assets/general-x4v3.bin
           test $(stat -c%s app/src/main/assets/general-x4v3.bin) -gt 1000000
           ls -l app/src/main/assets
 
