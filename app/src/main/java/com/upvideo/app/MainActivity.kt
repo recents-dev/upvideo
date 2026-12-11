@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         preview = ImageView(this).apply { adjustViewBounds = true }
 
         btnTest = Button(this).apply {
-            text = "Melhorar frame do meio (teste)"
+            text = "Melhorar frame do meio (modelo geral)"
             isEnabled = false
             setOnClickListener { testFrame() }
         }
@@ -168,12 +168,7 @@ class MainActivity : Activity() {
                 }
                 val src = frame.copy(Bitmap.Config.ARGB_8888, false)
 
-                val mode = Upscaler.load(
-                    assets,
-                    "realesr-animevideov3-x2.param",
-                    "realesr-animevideov3-x2.bin",
-                    2
-                )
+                val mode = Upscaler.load(assets, "general-x4v3.param", "general-x4v3.bin", 4)
                 if (mode < 0) {
                     runOnUiThread { status.text = "Erro ao carregar o modelo"; btnTest.isEnabled = true }
                     return@Thread
@@ -181,7 +176,10 @@ class MainActivity : Activity() {
                 val where = if (mode == 1) "GPU (Vulkan)" else "CPU"
                 runOnUiThread { status.text = "Processando na $where..." }
 
-                val out = Bitmap.createBitmap(src.width * 2, src.height * 2, Bitmap.Config.ARGB_8888)
+                val targetW = 1920
+                val targetH = Math.round(src.height * targetW / src.width.toFloat()) and 1.inv()
+                val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+
                 val t0 = System.currentTimeMillis()
                 val code = Upscaler.process(src, out)
                 val secs = (System.currentTimeMillis() - t0) / 1000f
@@ -191,8 +189,8 @@ class MainActivity : Activity() {
                     return@Thread
                 }
 
-                saveToGallery(src, "upvideo_original.png")
-                saveToGallery(out, "upvideo_melhorado.png")
+                saveToGallery(src, "upvideo_geral_original.png")
+                saveToGallery(out, "upvideo_geral_melhorado.png")
 
                 runOnUiThread {
                     result.setImageBitmap(out)
