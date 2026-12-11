@@ -40,8 +40,8 @@ jobs:
           cp $(find /tmp/modelos/x -name 'realesr-animevideov3-x2.*') app/src/main/assets/
           tree=$(gh api 'repos/upscayl/custom-models/git/trees/HEAD?recursive=1' --jq '.tree[].path')
           for ext in param bin; do
-            p=$(echo "$tree" | grep -E "(^|/)RealESRGAN_General_WDN_x4_v3\.$ext$" | head -n1)
-            echo "achei: $p"
+            echo "$tree" | grep -i lsdir || true
+            p=$(echo "$tree" | grep -E "(^|/)4xLSDIRCompactC3\.$ext$" | head -n1)
             [ -n "$p" ] || { echo "modelo nao encontrado"; exit 1; }
             gh api -H "Accept: application/vnd.github.raw" "repos/upscayl/custom-models/contents/$p" > app/src/main/assets/general-x4v3.$ext
           done
